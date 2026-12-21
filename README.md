@@ -8,7 +8,14 @@ Aplicación web privada para asesoría inmobiliaria en Chile. Permite evaluar cl
 
 ## Funcionalidades implementadas
 
-### 1. Asistente IA + Mapa Interactivo (Top 2)
+### 1. Ficha Integral del Cliente + Asesor Gemini IA
+- **CRM ligero privado en Cloudflare KV:** crea, guarda, edita y gestiona fichas completas de clientes en `APP_KV` (`/api/clients`).
+- **Captura de perfil 360°:** datos personales y contacto, objetivo de compra (inversión, vivir, mixto, segunda vivienda), grupo familiar (adultos, hijos y edades, mascotas), movilidad y zona de trabajo/estudio, situación laboral y antigüedad, renta líquida + codeudor (complementación de renta), ahorro inicial y mensual, historial comercial / Dicom, preaprobación bancaria, propiedades actuales (DFL-2) y parámetros de simulación hipotecaria.
+- **Detalle itemizado de deudas vigentes:** registra cada crédito (consumo, tarjetas, automotriz, hipotecario, CAE, línea de crédito) con cuota mensual, saldo, **meses restantes** y si es prepagable. Si existen deudas cortas que vencen antes de la entrega futura de un proyecto, el sistema calcula automáticamente la mejora en la capacidad de compra al escriturar.
+- **Preferencias detalladas y notas libres:** multi-selector de comunas del catálogo, tipologías, tipo/año de entrega, presupuesto UF, m² mínimos, estacionamiento, bodega, orientación, piso, beneficios comerciales (Bono Pie / AAGG), prioridades de entorno, **notas libres del corredor** y **bitácora de reuniones con fecha**.
+- **Recomendación de unidad exacta con Gemini (`/api/client-advisor`):** evalúa todo el catálogo en vivo, consulta el **stock real de departamentos** de los mejores candidatos, cruza la ficha completa + notas con Gemini (`gemini-3.5-flash` → `gemini-3.5-flash-lite` → `gemini-flash-latest` + respaldo local) y entrega: diagnóstico estratégico del cliente, el **Mejor Departamento #1** (con código de unidad, piso, orientación, m², precio UF, dividendo, pie y cuota mensual de pie), 2 alternativas complementarias, plan de acción del corredor y mensaje personalizado para WhatsApp.
+
+### 2. Asistente IA + Mapa Interactivo (Top 2)
 - **Búsqueda inteligente por perfil de cliente:** soporta una o varias comunas simultáneas (con priorización estricta por comuna), direcciones o estaciones de Metro, presupuesto máximo en UF, radio en km, tipo de entrega, dormitorios y notas libres del cliente.
 - **Motor de recomendación con IA + respaldo local:** utiliza Google Gemini (`gemini-3.5-flash-lite` → `gemini-3.5-flash` → `gemini-flash-latest`) para seleccionar el **Top 2**, explicar puntos fuertes/alertas y redactar un **mensaje listo para WhatsApp**. Si la API no está disponible o sin cuota, activa automáticamente un motor de scoring local.
 - **Stock real de unidades en vivo:** consulta las unidades disponibles de cada proyecto directamente desde el endpoint de iProppi (`/apartments/projects/{id}/apartments/?page_size=500`), mostrando códigos, pisos, tipologías, m², orientaciones y precios reales en UF.
@@ -19,17 +26,17 @@ Aplicación web privada para asesoría inmobiliaria en Chile. Permite evaluar cl
   - **Puntos de Interés (POIs) cercanos:** Metro, hospitales/salud, supermercados, parques, universidades y centros comerciales usando **Google Places API (New)** en nivel **Pro** (sin campo `rating`, para aprovechar la cuota gratuita de 5.000 consultas/mes) más un índice local verificado de Chile (`lib/chile-pois.ts`).
   - **Distancias y rutas peatonales reales por calle:** calcula tiempos y distancias caminando mediante **OSRM Foot** (`routing.openstreetmap.de/routed-foot`) y dibuja el recorrido exacto por veredas/calles en el mapa al seleccionar un POI, con encuadre suave sin rebotes de zoom.
 
-### 2. Buscador de Catálogo Sincronizado en Vivo
+### 3. Buscador de Catálogo Sincronizado en Vivo
 - **Sincronización automática con iProppi:** obtiene los proyectos en vivo desde `https://soybroker-api-iproppi.onrender.com/apartments/projects/` con caché de 30 minutos, respaldo persistente en **Cloudflare KV** y fallback estático en `data/proyectos.json`. Incluye botón de sincronización manual.
 - **Filtros avanzados:** texto libre, selector multi-comuna, rango de precio en UF, tipo de entrega, año de entrega, dormitorios, **Bono Pie (%)**, años de **AAGG**, superficie en m², valor de reserva en CLP, inmobiliaria, proyectos **Sin IVA / 2ª transferencia**, disponibilidad de PDF/planos y ordenamiento (incluyendo precio por UF/m²).
 - **Consulta de unidades bajo demanda:** permite expandir el stock disponible actualizado de cualquier proyecto del catálogo.
 
-### 3. Evaluador Financiero del Cliente (Crédito Hipotecario Chile)
+### 4. Evaluador Financiero del Cliente (Crédito Hipotecario Chile)
 - **Simulación alineada al simulador de iProppi:** amortización francesa pura (sin seguros adicionales) con selección de plazo (**15, 20, 25, 30 y 35 años**), tasa anual, porcentaje de financiamiento (**80%, 85%, 90%**) y relación dividendo/renta (**25% o 30%**).
 - **Evaluación integral por proyecto:** cruza renta líquida, deudas vigentes, ahorro inicial, capacidad de ahorro mensual, meses hasta la entrega y Bono Pie del proyecto para clasificar cada opción (`Calza`, `Ajustado` o `No calza`) con puntaje de 0 a 100.
 - **Valor de la UF del día automático:** consulta en vivo `findic.cl` → `boostr.cl` → `mindicador.cl` con caché diaria en zona horaria `America/Santiago`.
 
-### 4. Monitor de Consumo de Capa Gratuita de APIs
+### 5. Monitor de Consumo de Capa Gratuita de APIs
 - Panel visual con medidores circulares de porcentaje utilizado y gráfico de actividad de los últimos 7 días, persistido en **Cloudflare KV**:
   - **Maps JavaScript API:** 10.000 cargas/mes gratis
   - **Places API (New) — Pro:** 5.000 consultas/mes gratis
@@ -52,6 +59,8 @@ Aplicación web privada para asesoría inmobiliaria en Chile. Permite evaluar cl
 
 | Endpoint | Método | Descripción |
 | --- | --- | --- |
+| `/api/clients` | `GET` / `POST` / `DELETE` | Gestiona las fichas guardadas de clientes en Cloudflare KV (`APP_KV`). |
+| `/api/client-advisor` | `POST` | Evalúa el catálogo + stock real de unidades y genera diagnóstico, mejor departamento exacto, alternativas, plan de acción y WhatsApp con Gemini. |
 | `/api/recommend` | `POST` | Filtra proyectos, geocodifica, obtiene POIs + distancias peatonales + stock real y genera el Top 2 con Gemini (o motor local). |
 | `/api/projects` | `GET` | Devuelve el catálogo completo sincronizado desde iProppi (`?refresh=1` fuerza actualización y guarda respaldo en KV). |
 | `/api/units` | `GET` | Consulta el stock de unidades disponibles para un `projectId` en vivo desde iProppi. |
@@ -66,6 +75,8 @@ Aplicación web privada para asesoría inmobiliaria en Chile. Permite evaluar cl
 ```text
 ├── app/
 │   ├── api/
+│   │   ├── client-advisor/route.ts # Asesoría integral con ficha + notas + stock real + Gemini
+│   │   ├── clients/route.ts       # CRUD de fichas de clientes en Cloudflare KV
 │   │   ├── projects/route.ts      # Sincronización del catálogo iProppi + KV
 │   │   ├── recommend/route.ts     # Motor Top 2 (Gemini + Places + OSRM + stock)
 │   │   ├── route/route.ts         # Rutas peatonales OSRM Foot
@@ -74,10 +85,11 @@ Aplicación web privada para asesoría inmobiliaria en Chile. Permite evaluar cl
 │   │   └── usage/route.ts         # Monitor de consumo de APIs
 │   ├── globals.css
 │   ├── layout.tsx
-│   └── page.tsx                   # Interfaz principal (Asistente, Catálogo, Monitor)
+│   └── page.tsx                   # Interfaz principal (Ficha Cliente, Asistente Mapa, Catálogo)
 ├── components/
 │   ├── ApiUsageDashboard.tsx      # Gráficos de % de uso de capa gratuita
 │   ├── CatalogExplorer.tsx        # Buscador de catálogo + evaluador financiero
+│   ├── ClientSheetAdvisor.tsx     # Ficha completa del cliente + informe Gemini IA
 │   ├── GoogleRecommendationsMap.tsx # Mapa Google Maps + Metro + Street View + panel lateral
 │   └── RecommendationsMap.tsx     # Mapa alternativo con Leaflet
 ├── data/
@@ -85,6 +97,7 @@ Aplicación web privada para asesoría inmobiliaria en Chile. Permite evaluar cl
 ├── lib/
 │   ├── cf-env.ts                  # Acceso a bindings (APP_KV y secretos) vía cloudflare:workers
 │   ├── chile-pois.ts              # Índice local de ubicaciones y POIs de Chile
+│   ├── client-profile.ts          # Modelo de ficha de cliente, deudas y capacidades hipotecarias
 │   ├── financial-evaluator.ts     # Simulador hipotecario y evaluación de pie/dividendo
 │   ├── google-maps.ts             # Google Geocoding + Places API (New) Pro
 │   ├── iproppi-units.ts           # Cliente de stock de unidades de iProppi

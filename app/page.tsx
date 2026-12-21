@@ -13,11 +13,13 @@ import {
   Crosshair,
   Building2,
   Info,
+  ClipboardList,
 } from "lucide-react";
 import { POI_CATEGORY_META, type NearbyPoi } from "@/lib/chile-pois";
 import type { RecommendResponse } from "@/lib/types";
 import ApiUsageDashboard from "@/components/ApiUsageDashboard";
 import CatalogExplorer from "@/components/CatalogExplorer";
+import ClientSheetAdvisor from "@/components/ClientSheetAdvisor";
 
 const LeafletRecommendationsMap = dynamic(
   () => import("@/components/RecommendationsMap"),
@@ -83,7 +85,9 @@ function formatDistM(m: number): string {
 }
 
 export default function Home() {
-  const [activeTab, setActiveTab] = useState<"assistant" | "catalog">("assistant");
+  const [activeTab, setActiveTab] = useState<
+    "client_sheet" | "assistant" | "catalog"
+  >("client_sheet");
   const [liveUf, setLiveUf] = useState<{
     value: number;
     date: string;
@@ -249,8 +253,20 @@ export default function Home() {
 
         <ApiUsageDashboard refreshSignal={usageRefresh} />
 
-        {/* Navegación principal: Asistente IA vs Buscador de Catálogo */}
-        <div className="inline-flex p-1 rounded-xl bg-slate-900 border border-slate-800 gap-1">
+        {/* Navegación principal: Ficha de Cliente vs Asistente Mapa vs Catálogo */}
+        <div className="inline-flex flex-wrap p-1 rounded-xl bg-slate-900 border border-slate-800 gap-1">
+          <button
+            type="button"
+            onClick={() => setActiveTab("client_sheet")}
+            className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition cursor-pointer ${
+              activeTab === "client_sheet"
+                ? "bg-emerald-500 text-slate-950 font-semibold shadow"
+                : "text-slate-300 hover:text-white hover:bg-slate-800/70"
+            }`}
+          >
+            <ClipboardList className="w-4 h-4" />
+            Ficha de Cliente + IA
+          </button>
           <button
             type="button"
             onClick={() => setActiveTab("assistant")}
@@ -277,7 +293,13 @@ export default function Home() {
           </button>
         </div>
 
-        {activeTab === "catalog" ? (
+        {activeTab === "client_sheet" ? (
+          <ClientSheetAdvisor
+            ufValueClp={liveUf?.value}
+            onAnalysisComplete={() => setUsageRefresh((n) => n + 1)}
+            onSendToMap={handleSendFromCatalog}
+          />
+        ) : activeTab === "catalog" ? (
           <CatalogExplorer
             liveUf={liveUf}
             onSendToAssistant={handleSendFromCatalog}
