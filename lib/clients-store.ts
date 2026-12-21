@@ -98,9 +98,6 @@ export function sanitizeClientProfile(
     meetingLogs: Array.isArray(incoming.meetingLogs)
       ? incoming.meetingLogs
       : existing?.meetingLogs || [],
-    ghlTags: Array.isArray(incoming.ghlTags)
-      ? incoming.ghlTags
-      : existing?.ghlTags || [],
   };
 }
 

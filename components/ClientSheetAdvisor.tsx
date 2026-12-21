@@ -26,8 +26,9 @@ import {
   Clock,
   ShieldAlert,
   ChevronRight,
-  RefreshCw,
-  Calendar,
+  Wand2,
+  ImagePlus,
+  X,
 } from "lucide-react";
 import {
   computeCapacitiesForProfile,
@@ -135,29 +136,32 @@ export default function ClientSheetAdvisor({
   const [analysisError, setAnalysisError] = useState("");
   const [result, setResult] = useState<ClientAdvisorResponse | null>(null);
   const [copiedWa, setCopiedWa] = useState(false);
-  const [refreshingClients, setRefreshingClients] = useState(false);
+
+  // Estado del importador de leads con IA (texto o captura)
+  const [importOpen, setImportOpen] = useState(false);
+  const [importTarget, setImportTarget] = useState<"new" | "merge">("new");
+  const [importText, setImportText] = useState("");
+  const [importImageDataUrl, setImportImageDataUrl] = useState<string | null>(
+    null
+  );
+  const [importing, setImporting] = useState(false);
+  const [importError, setImportError] = useState("");
+  const [importSummary, setImportSummary] = useState("");
 
   const resultRef = useRef<HTMLDivElement | null>(null);
-
-  async function refreshSavedClients() {
-    setRefreshingClients(true);
-    try {
-      const r = await fetch("/api/clients", { cache: "no-store" });
-      if (r.ok) {
-        const json = (await r.json()) as { clients?: ClientProfile[] };
-        if (json?.clients) setSavedClients(json.clients);
-      }
-    } catch {
-      // Silencioso
-    } finally {
-      setRefreshingClients(false);
-      setLoadingClients(false);
-    }
-  }
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   // Cargar fichas guardadas y comunas del catálogo
   useEffect(() => {
-    refreshSavedClients();
+    fetch("/api/clients")
+      .then((r) =>
+        r.ok ? (r.json() as Promise<{ clients?: ClientProfile[] }>) : null
+      )
+      .then((json) => {
+        if (json?.clients) setSavedClients(json.clients);
+      })
+      .catch(() => {})
+      .finally(() => setLoadingClients(false));
 
     fetch("/api/projects")
       .then((r) =>
@@ -367,6 +371,191 @@ export default function ClientSheetAdvisor({
     setAnalysisError("");
   }
 
+  function compressImageToDataUrl(file: File): Promise<string> {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error("No se pudo leer la imagen."));
+      reader.onload = () => {
+        const rawUrl = String(reader.result || "");
+        const img = new Image();
+        img.onerror = () => resolve(rawUrl);
+        img.onload = () => {
+          const maxDim = 1600;
+          let { width, height } = img;
+          if (width <= maxDim && height <= maxDim && rawUrl.length < 1_500_000) {
+            resolve(rawUrl);
+            return;
+          }
+          if (width > height && width > maxDim) {
+            height = Math.round((height * maxDim) / width);
+            width = maxDim;
+          } else if (height > maxDim) {
+            width = Math.round((width * maxDim) / height);
+            height = maxDim;
+          }
+          const canvas = document.createElement("canvas");
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext("2d");
+          if (!ctx) {
+            resolve(rawUrl);
+            return;
+          }
+          ctx.drawImage(img, 0, 0, width, height);
+          resolve(canvas.toDataURL("image/jpeg", 0.88));
+        };
+        img.src = rawUrl;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function handleImageFileSelected(file: File | null) {
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      setImportError("Selecciona un archivo de imagen válido (PNG, JPG o WebP).");
+      return;
+    }
+    setImportError("");
+    try {
+      const dataUrl = await compressImageToDataUrl(file);
+      setImportImageDataUrl(dataUrl);
+    } catch {
+      setImportError("No se pudo procesar la captura seleccionada.");
+    }
+  }
+
+  function handleImportPaste(e: React.ClipboardEvent) {
+    const items = e.clipboardData?.items;
+    if (!items) return;
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i];
+      if (item.type.startsWith("image/")) {
+        const file = item.getAsFile();
+        if (file) {
+          e.preventDefault();
+          void handleImageFileSelected(file);
+          return;
+        }
+      }
+    }
+  }
+
+  async function handleExtractLeadWithAi() {
+    if (!importText.trim() && !importImageDataUrl) {
+      setImportError(
+        "Pega el texto del lead (desde GoHighLevel, WhatsApp o correo) o pega/sube una captura de pantalla."
+      );
+      return;
+    }
+
+    setImporting(true);
+    setImportError("");
+    setImportSummary("");
+
+    try {
+      const res = await fetch("/api/clients/extract", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        cache: "no-store",
+        body: JSON.stringify({
+          rawText: importText,
+          imageDataUrl: importImageDataUrl || undefined,
+        }),
+      });
+      const json = (await res.json()) as {
+        extracted?: Partial<ClientProfile>;
+        detectedFields?: string[];
+        mode?: string;
+        modelUsed?: string;
+        notice?: string;
+        error?: string;
+      };
+      if (!res.ok) {
+        throw new Error(json.error || "No se pudieron extraer los datos.");
+      }
+
+      const ext = json.extracted || {};
+      const now = new Date().toISOString();
+
+      setProfile((prev) => {
+        const base =
+          importTarget === "new" ? createEmptyClientProfile() : { ...prev };
+
+        const mergedCommunes = Array.from(
+          new Set([
+            ...(importTarget === "merge" ? base.preferredCommunes : []),
+            ...(ext.preferredCommunes || []),
+          ])
+        );
+        const mergedTypologies = Array.from(
+          new Set([
+            ...(importTarget === "merge" ? base.preferredTypologies : []),
+            ...(ext.preferredTypologies || []),
+          ])
+        );
+        const mergedDebts =
+          importTarget === "merge"
+            ? [...base.debts, ...(ext.debts || [])]
+            : ext.debts || [];
+        const mergedNotes =
+          importTarget === "merge" && base.freeNotes && ext.freeNotes
+            ? `${base.freeNotes}\n\n[Importado con IA · ${now.slice(0, 10)}]\n${ext.freeNotes}`
+            : ext.freeNotes ?? base.freeNotes;
+
+        return {
+          ...base,
+          ...ext,
+          source: "ai_import",
+          preferredCommunes: mergedCommunes,
+          preferredTypologies: mergedTypologies,
+          debts: mergedDebts,
+          freeNotes: mergedNotes,
+          meetingLogs: [
+            {
+              id: `import-${Date.now()}`,
+              createdAt: now,
+              text: `✨ Ficha ${
+                importTarget === "new" ? "creada" : "enriquecida"
+              } con IA${
+                json.detectedFields?.length
+                  ? `: ${json.detectedFields.slice(0, 6).join(", ")}`
+                  : ""
+              }`,
+            },
+            ...base.meetingLogs,
+          ],
+        };
+      });
+
+      if (importTarget === "new") {
+        setResult(null);
+      }
+
+      const fieldsText =
+        json.detectedFields && json.detectedFields.length > 0
+          ? json.detectedFields.join(" · ")
+          : "Revisa los campos de la ficha abajo";
+      setImportSummary(
+        `${
+          json.mode === "gemini"
+            ? `Datos extraídos con Gemini (${json.modelUsed || "IA"})`
+            : "Extracción básica aplicada"
+        }: ${fieldsText}${json.notice ? ` — ${json.notice}` : ""}`
+      );
+      setImportText("");
+      setImportImageDataUrl(null);
+      setImportOpen(false);
+      onAnalysisComplete?.();
+    } catch (err) {
+      setImportError(
+        err instanceof Error ? err.message : "Error extrayendo datos del lead."
+      );
+    } finally {
+      setImporting(false);
+    }
+  }
+
   async function handleAnalyzeWithGemini() {
     setAnalyzing(true);
     setAnalysisError("");
@@ -462,6 +651,21 @@ export default function ClientSheetAdvisor({
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
+              onClick={() => {
+                setImportOpen((v) => !v);
+                setImportError("");
+              }}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold border transition cursor-pointer ${
+                importOpen
+                  ? "bg-violet-500 text-slate-950 border-violet-400"
+                  : "bg-violet-500/15 hover:bg-violet-500/25 text-violet-200 border-violet-500/40"
+              }`}
+            >
+              <Wand2 className="w-3.5 h-3.5" />
+              Importar Lead con IA (Texto / Captura)
+            </button>
+            <button
+              type="button"
               onClick={handleNewClient}
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium border border-slate-700 transition cursor-pointer"
             >
@@ -480,6 +684,154 @@ export default function ClientSheetAdvisor({
           </div>
         </div>
 
+        {/* Panel Importador con IA (Texto copiado o Captura de pantalla Ctrl+V) */}
+        {importOpen && (
+          <div
+            onPaste={handleImportPaste}
+            className="rounded-2xl bg-violet-950/25 border border-violet-500/40 p-4 space-y-3"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-violet-200 font-semibold text-sm">
+                <Wand2 className="w-4 h-4 text-violet-400" />
+                Importar Lead desde GoHighLevel, WhatsApp o Correo con Gemini IA
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="inline-flex rounded-lg bg-slate-950 border border-slate-800 p-0.5 text-[11px]">
+                  <button
+                    type="button"
+                    onClick={() => setImportTarget("new")}
+                    className={`px-2.5 py-1 rounded-md transition cursor-pointer ${
+                      importTarget === "new"
+                        ? "bg-violet-500 text-slate-950 font-semibold"
+                        : "text-slate-400 hover:text-white"
+                    }`}
+                  >
+                    Crear ficha nueva
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setImportTarget("merge")}
+                    className={`px-2.5 py-1 rounded-md transition cursor-pointer ${
+                      importTarget === "merge"
+                        ? "bg-violet-500 text-slate-950 font-semibold"
+                        : "text-slate-400 hover:text-white"
+                    }`}
+                  >
+                    Completar ficha actual
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setImportOpen(false)}
+                  className="p-1 text-slate-400 hover:text-white cursor-pointer"
+                  title="Cerrar"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            <p className="text-xs text-slate-300">
+              Copia el texto del lead en GoHighLevel o WhatsApp y pégalo abajo,{" "}
+              <strong className="text-violet-200">
+                o pega directamente una captura de pantalla (Win+Shift+S → Ctrl+V)
+              </strong>
+              . Gemini leerá todos los datos y rellenará automáticamente la ficha.
+            </p>
+
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
+              <div className="md:col-span-8">
+                <textarea
+                  rows={4}
+                  value={importText}
+                  onChange={(e) => setImportText(e.target.value)}
+                  placeholder="Pega aquí el texto copiado de GoHighLevel, un chat de WhatsApp o presiona Ctrl+V para pegar una captura de pantalla..."
+                  className="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white placeholder:text-slate-500 focus:border-violet-400 outline-none resize-y"
+                />
+              </div>
+
+              <div className="md:col-span-4 flex flex-col justify-between gap-2">
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  className="hidden"
+                  onChange={(e) =>
+                    void handleImageFileSelected(e.target.files?.[0] || null)
+                  }
+                />
+
+                {importImageDataUrl ? (
+                  <div className="relative rounded-xl overflow-hidden border border-violet-400/50 bg-slate-950 h-24 flex items-center justify-center">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={importImageDataUrl}
+                      alt="Captura del lead"
+                      className="max-h-24 w-auto object-contain"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setImportImageDataUrl(null);
+                        if (fileInputRef.current) fileInputRef.current.value = "";
+                      }}
+                      className="absolute top-1 right-1 p-1 rounded-full bg-slate-950/90 text-slate-200 hover:text-rose-400 cursor-pointer"
+                      title="Quitar captura"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="h-24 rounded-xl border border-dashed border-violet-500/40 bg-slate-950/60 hover:bg-slate-950 flex flex-col items-center justify-center gap-1.5 text-xs text-violet-200 transition cursor-pointer px-3 text-center"
+                  >
+                    <ImagePlus className="w-5 h-5 text-violet-400" />
+                    <span>Subir captura o pegar con Ctrl+V</span>
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {importError && (
+              <div className="text-xs text-rose-300 bg-rose-500/10 border border-rose-500/30 rounded-lg px-3 py-2">
+                {importError}
+              </div>
+            )}
+
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={handleExtractLeadWithAi}
+                disabled={importing}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-violet-500 hover:bg-violet-400 text-slate-950 font-bold text-xs transition cursor-pointer disabled:opacity-60"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                {importing
+                  ? "Leyendo datos con Gemini..."
+                  : "Extraer datos y rellenar ficha"}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {importSummary && (
+          <div className="text-xs text-violet-200 bg-violet-500/15 border border-violet-500/40 rounded-lg px-3.5 py-2.5 flex items-center justify-between gap-2">
+            <span>
+              <strong>✨ {importSummary}</strong> — Revisa los campos abajo y haz clic en{" "}
+              <em>Guardar ficha</em> cuando quieras conservarla.
+            </span>
+            <button
+              type="button"
+              onClick={() => setImportSummary("")}
+              className="text-violet-300 hover:text-white shrink-0 cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
+
         {saveNotice && (
           <div className="text-xs text-emerald-300 bg-emerald-500/10 border border-emerald-500/30 rounded-lg px-3 py-2">
             {saveNotice}
@@ -488,29 +840,16 @@ export default function ClientSheetAdvisor({
 
         {/* Lista de fichas guardadas */}
         <div className="space-y-1.5">
-          <div className="flex items-center justify-between gap-2">
-            <div className="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">
-              Clientes guardados ({savedClients.length})
-            </div>
-            <button
-              type="button"
-              onClick={refreshSavedClients}
-              disabled={refreshingClients}
-              className="inline-flex items-center gap-1 text-[11px] text-slate-400 hover:text-emerald-300 transition cursor-pointer disabled:opacity-50"
-              title="Buscar nuevos leads sincronizados desde GoHighLevel"
-            >
-              <RefreshCw
-                className={`w-3 h-3 ${refreshingClients ? "animate-spin" : ""}`}
-              />
-              {refreshingClients ? "Actualizando..." : "Actualizar leads"}
-            </button>
+          <div className="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">
+            Clientes guardados ({savedClients.length})
           </div>
           {loadingClients ? (
             <div className="text-xs text-slate-500">Cargando fichas...</div>
           ) : savedClients.length === 0 ? (
             <div className="text-xs text-slate-500">
-              Aún no hay fichas guardadas. Completa el nombre y haz clic en{" "}
-              <span className="text-slate-300">Guardar ficha</span> para conservar el historial de cada cliente en Cloudflare KV (o envía leads automáticamente desde GoHighLevel).
+              Aún no hay fichas guardadas. Completa el nombre (o usa{" "}
+              <span className="text-violet-300">Importar Lead con IA</span>) y haz clic en{" "}
+              <span className="text-slate-300">Guardar ficha</span> para conservar el historial de cada cliente en Cloudflare KV.
             </div>
           ) : (
             <div className="flex flex-wrap gap-2">
@@ -532,19 +871,6 @@ export default function ClientSheetAdvisor({
                     >
                       <User className="w-3.5 h-3.5 shrink-0" />
                       <span className="font-medium">{c.fullName}</span>
-                      {c.source === "ghl" && (
-                        <span className="px-1.5 py-0.5 rounded bg-violet-500/20 text-violet-300 border border-violet-500/40 text-[9px] font-bold">
-                          GHL
-                        </span>
-                      )}
-                      {c.nextAppointment && (
-                        <span
-                          title={`Cita: ${c.nextAppointment.title} (${c.nextAppointment.startTime})`}
-                          className="text-sky-300"
-                        >
-                          <Calendar className="w-3 h-3" />
-                        </span>
-                      )}
                       {c.monthlyIncomeClp > 0 && (
                         <span className="text-[10px] text-slate-400">
                           · {formatClp(c.monthlyIncomeClp)}
@@ -565,51 +891,6 @@ export default function ClientSheetAdvisor({
             </div>
           )}
         </div>
-
-        {/* Banner de cita / etiquetas recibidas desde GoHighLevel */}
-        {(profile.nextAppointment || (profile.ghlTags && profile.ghlTags.length > 0)) && (
-          <div className="rounded-xl bg-violet-500/10 border border-violet-500/30 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-            <div className="space-y-1">
-              {profile.nextAppointment && (
-                <div className="flex flex-wrap items-center gap-2 text-violet-100">
-                  <Calendar className="w-4 h-4 text-violet-300 shrink-0" />
-                  <strong className="font-semibold">
-                    {profile.nextAppointment.title}
-                  </strong>
-                  <span className="text-violet-300">
-                    · {profile.nextAppointment.startTime}
-                  </span>
-                </div>
-              )}
-              {profile.ghlTags && profile.ghlTags.length > 0 && (
-                <div className="flex flex-wrap items-center gap-1">
-                  <span className="text-[10px] text-slate-400 mr-1">
-                    Etiquetas GHL:
-                  </span>
-                  {profile.ghlTags.map((tag) => (
-                    <span
-                      key={tag}
-                      className="px-2 py-0.5 rounded-md bg-slate-950/70 border border-violet-500/30 text-[10px] text-violet-200"
-                    >
-                      {tag}
-                    </span>
-                  ))}
-                </div>
-              )}
-            </div>
-            {profile.nextAppointment?.meetingUrl && (
-              <a
-                href={profile.nextAppointment.meetingUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-violet-500 hover:bg-violet-400 text-slate-950 font-semibold text-xs"
-              >
-                <ExternalLink className="w-3.5 h-3.5" />
-                Abrir reunión
-              </a>
-            )}
-          </div>
-        )}
 
         {/* Resumen financiero en vivo */}
         <div className="grid grid-cols-2 md:grid-cols-5 gap-2.5 pt-2 border-t border-slate-800/80">
