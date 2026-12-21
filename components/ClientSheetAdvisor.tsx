@@ -49,6 +49,7 @@ import {
   type RequirementLevel,
 } from "@/lib/client-profile";
 import { DEFAULT_FINANCIAL_PARAMS } from "@/lib/financial-evaluator";
+import NumericInput from "./NumericInput";
 
 interface ClientSheetAdvisorProps {
   ufValueClp?: number;
@@ -641,18 +642,12 @@ export default function ClientSheetAdvisor({
             <div className="grid grid-cols-2 gap-2">
               <div>
                 <label className="block text-xs text-slate-400 mb-1">Edad</label>
-                <input
-                  type="number"
+                <NumericInput
                   min={18}
                   max={90}
-                  value={profile.age ?? ""}
-                  onChange={(e) =>
-                    updateField(
-                      "age",
-                      e.target.value ? Number(e.target.value) : null
-                    )
-                  }
-                  placeholder="35"
+                  value={profile.age}
+                  onValueChange={(v) => updateField("age", v)}
+                  placeholder="Ej: 35"
                   className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-sm text-white focus:border-emerald-500 outline-none"
                 />
               </div>
@@ -723,14 +718,14 @@ export default function ClientSheetAdvisor({
                 <label className="block text-xs text-slate-400 mb-1">
                   Adultos en hogar
                 </label>
-                <input
-                  type="number"
+                <NumericInput
                   min={1}
                   max={10}
+                  showEmptyWhenZero={false}
+                  defaultOnBlur={1}
                   value={profile.adultsCount}
-                  onChange={(e) =>
-                    updateField("adultsCount", Math.max(1, Number(e.target.value) || 1))
-                  }
+                  onValueChange={(v) => updateField("adultsCount", v ?? 0)}
+                  placeholder="1"
                   className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-sm text-white focus:border-emerald-500 outline-none"
                 />
               </div>
@@ -738,17 +733,14 @@ export default function ClientSheetAdvisor({
                 <label className="block text-xs text-slate-400 mb-1">
                   Hijos / cargas
                 </label>
-                <input
-                  type="number"
+                <NumericInput
                   min={0}
                   max={10}
+                  showEmptyWhenZero
+                  defaultOnBlur={0}
                   value={profile.childrenCount}
-                  onChange={(e) =>
-                    updateField(
-                      "childrenCount",
-                      Math.max(0, Number(e.target.value) || 0)
-                    )
-                  }
+                  onValueChange={(v) => updateField("childrenCount", v ?? 0)}
+                  placeholder="0"
                   className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-sm text-white focus:border-emerald-500 outline-none"
                 />
               </div>
@@ -840,17 +832,11 @@ export default function ClientSheetAdvisor({
               <label className="block text-xs text-slate-400 mb-1">
                 Antigüedad laboral (meses)
               </label>
-              <input
-                type="number"
+              <NumericInput
                 min={0}
-                value={profile.jobSeniorityMonths ?? ""}
-                onChange={(e) =>
-                  updateField(
-                    "jobSeniorityMonths",
-                    e.target.value === "" ? null : Number(e.target.value)
-                  )
-                }
-                placeholder="24"
+                value={profile.jobSeniorityMonths}
+                onValueChange={(v) => updateField("jobSeniorityMonths", v)}
+                placeholder="Ej: 24"
                 className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-sm text-white focus:border-sky-500 outline-none"
               />
             </div>
@@ -859,14 +845,13 @@ export default function ClientSheetAdvisor({
               <label className="block text-xs text-slate-400 mb-1">
                 Renta líquida mensual (CLP) *
               </label>
-              <input
-                type="number"
+              <NumericInput
                 min={0}
-                step={50000}
+                showEmptyWhenZero
+                defaultOnBlur={0}
                 value={profile.monthlyIncomeClp}
-                onChange={(e) =>
-                  updateField("monthlyIncomeClp", Number(e.target.value) || 0)
-                }
+                onValueChange={(v) => updateField("monthlyIncomeClp", v ?? 0)}
+                placeholder="Ej: 2200000"
                 className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-sm text-white focus:border-sky-500 outline-none"
               />
             </div>
@@ -894,16 +879,13 @@ export default function ClientSheetAdvisor({
                     placeholder="Pareja / Padre"
                     className="rounded-lg bg-slate-950 border border-slate-800 px-2.5 py-1.5 text-xs text-white"
                   />
-                  <input
-                    type="number"
+                  <NumericInput
                     min={0}
-                    step={50000}
+                    showEmptyWhenZero
+                    defaultOnBlur={0}
                     value={profile.coBorrowerIncomeClp}
-                    onChange={(e) =>
-                      updateField(
-                        "coBorrowerIncomeClp",
-                        Number(e.target.value) || 0
-                      )
+                    onValueChange={(v) =>
+                      updateField("coBorrowerIncomeClp", v ?? 0)
                     }
                     placeholder="Renta CLP"
                     className="rounded-lg bg-slate-950 border border-slate-800 px-2.5 py-1.5 text-xs text-white"
@@ -916,14 +898,13 @@ export default function ClientSheetAdvisor({
               <label className="block text-xs text-slate-400 mb-1">
                 Ahorro disponible hoy para pie/reserva (CLP)
               </label>
-              <input
-                type="number"
+              <NumericInput
                 min={0}
-                step={500000}
+                showEmptyWhenZero
+                defaultOnBlur={0}
                 value={profile.initialSavingsClp}
-                onChange={(e) =>
-                  updateField("initialSavingsClp", Number(e.target.value) || 0)
-                }
+                onValueChange={(v) => updateField("initialSavingsClp", v ?? 0)}
+                placeholder="Ej: 5000000"
                 className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-sm text-white focus:border-sky-500 outline-none"
               />
             </div>
@@ -932,14 +913,13 @@ export default function ClientSheetAdvisor({
               <label className="block text-xs text-slate-400 mb-1">
                 Capacidad ahorro mensual p/ cuotas pie (CLP)
               </label>
-              <input
-                type="number"
+              <NumericInput
                 min={0}
-                step={50000}
+                showEmptyWhenZero
+                defaultOnBlur={0}
                 value={profile.monthlySavingsClp}
-                onChange={(e) =>
-                  updateField("monthlySavingsClp", Number(e.target.value) || 0)
-                }
+                onValueChange={(v) => updateField("monthlySavingsClp", v ?? 0)}
+                placeholder="Ej: 400000"
                 className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-sm text-white focus:border-sky-500 outline-none"
               />
             </div>
@@ -968,17 +948,16 @@ export default function ClientSheetAdvisor({
               <label className="block text-xs text-slate-400 mb-1">
                 Propiedades actuales (para DFL-2 / inversión)
               </label>
-              <input
-                type="number"
+              <NumericInput
                 min={0}
                 max={20}
+                showEmptyWhenZero
+                defaultOnBlur={0}
                 value={profile.existingPropertiesCount}
-                onChange={(e) =>
-                  updateField(
-                    "existingPropertiesCount",
-                    Math.max(0, Number(e.target.value) || 0)
-                  )
+                onValueChange={(v) =>
+                  updateField("existingPropertiesCount", v ?? 0)
                 }
+                placeholder="0"
                 className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-sm text-white focus:border-sky-500 outline-none"
               />
             </div>
@@ -1023,17 +1002,11 @@ export default function ClientSheetAdvisor({
                   <label className="block text-xs text-slate-400 mb-1">
                     Monto UF
                   </label>
-                  <input
-                    type="number"
+                  <NumericInput
                     min={0}
-                    value={profile.preApprovalMaxUf ?? ""}
-                    onChange={(e) =>
-                      updateField(
-                        "preApprovalMaxUf",
-                        e.target.value ? Number(e.target.value) : null
-                      )
-                    }
-                    placeholder="3500"
+                    value={profile.preApprovalMaxUf}
+                    onValueChange={(v) => updateField("preApprovalMaxUf", v)}
+                    placeholder="Ej: 3500"
                     className="w-full rounded-xl bg-slate-950 border border-slate-800 px-2.5 py-2 text-xs text-white"
                   />
                 </div>
@@ -1078,15 +1051,20 @@ export default function ClientSheetAdvisor({
               <label className="block text-[11px] text-slate-400 mb-1">
                 Tasa anual (%)
               </label>
-              <input
-                type="number"
-                step={0.1}
-                min={2}
-                max={10}
+              <NumericInput
+                allowDecimal
+                min={1}
+                max={15}
+                showEmptyWhenZero={false}
+                defaultOnBlur={DEFAULT_FINANCIAL_PARAMS.annualRatePct}
                 value={profile.annualRatePct}
-                onChange={(e) =>
-                  updateField("annualRatePct", Number(e.target.value) || 4.6)
+                onValueChange={(v) =>
+                  updateField(
+                    "annualRatePct",
+                    v ?? DEFAULT_FINANCIAL_PARAMS.annualRatePct
+                  )
                 }
+                placeholder="4.6"
                 className="w-full rounded-lg bg-slate-950 border border-slate-800 px-2 py-1.5 text-xs text-white"
               />
             </div>
@@ -1198,16 +1176,17 @@ export default function ClientSheetAdvisor({
                   <label className="block text-[11px] text-slate-400 mb-1">
                     Cuota mensual (CLP)
                   </label>
-                  <input
-                    type="number"
+                  <NumericInput
                     min={0}
-                    step={10000}
+                    showEmptyWhenZero
+                    defaultOnBlur={0}
                     value={debt.monthlyPaymentClp}
-                    onChange={(e) =>
+                    onValueChange={(v) =>
                       updateDebtRow(debt.id, {
-                        monthlyPaymentClp: Number(e.target.value) || 0,
+                        monthlyPaymentClp: v ?? 0,
                       })
                     }
+                    placeholder="Ej: 250000"
                     className="w-full rounded-lg bg-slate-900 border border-slate-700 px-2.5 py-1.5 text-xs text-white"
                   />
                 </div>
@@ -1216,16 +1195,12 @@ export default function ClientSheetAdvisor({
                   <label className="block text-[11px] text-slate-400 mb-1">
                     Saldo aprox. (CLP)
                   </label>
-                  <input
-                    type="number"
+                  <NumericInput
                     min={0}
-                    step={100000}
-                    value={debt.remainingBalanceClp ?? ""}
-                    onChange={(e) =>
+                    value={debt.remainingBalanceClp ?? null}
+                    onValueChange={(v) =>
                       updateDebtRow(debt.id, {
-                        remainingBalanceClp: e.target.value
-                          ? Number(e.target.value)
-                          : null,
+                        remainingBalanceClp: v,
                       })
                     }
                     placeholder="Opcional"
@@ -1237,19 +1212,16 @@ export default function ClientSheetAdvisor({
                   <label className="block text-[11px] text-slate-400 mb-1">
                     Meses rest.
                   </label>
-                  <input
-                    type="number"
+                  <NumericInput
                     min={1}
                     max={360}
-                    value={debt.remainingMonths ?? ""}
-                    onChange={(e) =>
+                    value={debt.remainingMonths ?? null}
+                    onValueChange={(v) =>
                       updateDebtRow(debt.id, {
-                        remainingMonths: e.target.value
-                          ? Number(e.target.value)
-                          : null,
+                        remainingMonths: v,
                       })
                     }
-                    placeholder="12"
+                    placeholder="Ej: 12"
                     className="w-full rounded-lg bg-slate-900 border border-slate-700 px-2 py-1.5 text-xs text-white"
                   />
                 </div>
@@ -1348,16 +1320,10 @@ export default function ClientSheetAdvisor({
             <label className="block text-xs text-slate-400 mb-1">
               Presupuesto objetivo máx. (UF)
             </label>
-            <input
-              type="number"
+            <NumericInput
               min={0}
-              value={profile.targetMaxUf ?? ""}
-              onChange={(e) =>
-                updateField(
-                  "targetMaxUf",
-                  e.target.value ? Number(e.target.value) : null
-                )
-              }
+              value={profile.targetMaxUf}
+              onValueChange={(v) => updateField("targetMaxUf", v)}
               placeholder="Auto (según capacidad)"
               className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-sm text-white focus:border-violet-500 outline-none"
             />
@@ -1367,16 +1333,10 @@ export default function ClientSheetAdvisor({
             <label className="block text-xs text-slate-400 mb-1">
               Superficie mínima útil (m²)
             </label>
-            <input
-              type="number"
+            <NumericInput
               min={0}
-              value={profile.minAreaM2 ?? ""}
-              onChange={(e) =>
-                updateField(
-                  "minAreaM2",
-                  e.target.value ? Number(e.target.value) : null
-                )
-              }
+              value={profile.minAreaM2}
+              onValueChange={(v) => updateField("minAreaM2", v)}
               placeholder="Ej: 35"
               className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-sm text-white focus:border-violet-500 outline-none"
             />

@@ -621,12 +621,12 @@ export default function CatalogExplorer({
                   Renta líquida mensual ($ CLP)
                 </label>
                 <input
-                  type="number"
-                  min={0}
-                  step={100000}
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="off"
                   placeholder="Ej: 2500000"
                   value={monthlyIncome}
-                  onChange={(e) => setMonthlyIncome(e.target.value)}
+                  onChange={(e) => setMonthlyIncome(e.target.value.replace(/\D/g, ""))}
                   className="w-full rounded-xl bg-slate-950 border border-slate-700 px-3.5 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-emerald-500"
                 />
                 {Number(monthlyIncome) > 0 && (
@@ -641,12 +641,12 @@ export default function CatalogExplorer({
                   Deuda vigente ($ CLP / mes)
                 </label>
                 <input
-                  type="number"
-                  min={0}
-                  step={50000}
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="off"
                   placeholder="Ej: 250000 (cuotas)"
                   value={monthlyDebt}
-                  onChange={(e) => setMonthlyDebt(e.target.value)}
+                  onChange={(e) => setMonthlyDebt(e.target.value.replace(/\D/g, ""))}
                   className="w-full rounded-xl bg-slate-950 border border-slate-700 px-3.5 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-emerald-500"
                 />
                 {Number(monthlyDebt) > 0 && (
@@ -661,12 +661,12 @@ export default function CatalogExplorer({
                   Ahorro inicial hoy ($ CLP)
                 </label>
                 <input
-                  type="number"
-                  min={0}
-                  step={500000}
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="off"
                   placeholder="Ej: 3000000"
                   value={initialSavings}
-                  onChange={(e) => setInitialSavings(e.target.value)}
+                  onChange={(e) => setInitialSavings(e.target.value.replace(/\D/g, ""))}
                   className="w-full rounded-xl bg-slate-950 border border-slate-700 px-3.5 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-emerald-500"
                 />
                 {Number(initialSavings) > 0 && (
@@ -681,12 +681,12 @@ export default function CatalogExplorer({
                   Capacidad ahorro mensual ($ CLP)
                 </label>
                 <input
-                  type="number"
-                  min={0}
-                  step={50000}
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="off"
                   placeholder="Ej: 450000 (cuotas pie)"
                   value={monthlySavings}
-                  onChange={(e) => setMonthlySavings(e.target.value)}
+                  onChange={(e) => setMonthlySavings(e.target.value.replace(/\D/g, ""))}
                   className="w-full rounded-xl bg-slate-950 border border-slate-700 px-3.5 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-emerald-500"
                 />
                 {Number(monthlySavings) > 0 && (
@@ -720,12 +720,15 @@ export default function CatalogExplorer({
                       Valor UF ($ CLP)
                     </label>
                     <input
-                      type="number"
-                      step={0.01}
+                      type="text"
+                      inputMode="decimal"
+                      autoComplete="off"
                       value={ufValueClp}
                       onChange={(e) => {
                         setUfEditedManually(true);
-                        setUfValueClp(e.target.value);
+                        setUfValueClp(
+                          e.target.value.replace(/[^0-9.,]/g, "").replace(/,/g, ".")
+                        );
                       }}
                       className="w-full rounded-lg bg-slate-900 border border-slate-700 px-2.5 py-1.5 text-xs text-slate-100"
                     />
@@ -747,10 +750,15 @@ export default function CatalogExplorer({
                       Tasa anual (%)
                     </label>
                     <input
-                      type="number"
-                      step={0.1}
+                      type="text"
+                      inputMode="decimal"
+                      autoComplete="off"
                       value={annualRatePct}
-                      onChange={(e) => setAnnualRatePct(e.target.value)}
+                      onChange={(e) =>
+                        setAnnualRatePct(
+                          e.target.value.replace(/[^0-9.,]/g, "").replace(/,/g, ".")
+                        )
+                      }
                       className="w-full rounded-lg bg-slate-900 border border-slate-700 px-2.5 py-1.5 text-xs text-slate-100"
                     />
                   </div>
@@ -973,12 +981,12 @@ export default function CatalogExplorer({
               Valor mín. (UF)
             </label>
             <input
-              type="number"
-              min={0}
-              step={50}
+              type="text"
+              inputMode="numeric"
+              autoComplete="off"
               placeholder={`Ej: ${catalog.minUf}`}
               value={minUf}
-              onChange={(e) => setMinUf(e.target.value)}
+              onChange={(e) => setMinUf(e.target.value.replace(/\D/g, ""))}
               className="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-emerald-500"
             />
           </div>
@@ -988,12 +996,12 @@ export default function CatalogExplorer({
               Valor máx. (UF)
             </label>
             <input
-              type="number"
-              min={0}
-              step={50}
+              type="text"
+              inputMode="numeric"
+              autoComplete="off"
               placeholder={`Ej: ${catalog.maxUf}`}
               value={maxUf}
-              onChange={(e) => setMaxUf(e.target.value)}
+              onChange={(e) => setMaxUf(e.target.value.replace(/\D/g, ""))}
               className="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-emerald-500"
             />
           </div>

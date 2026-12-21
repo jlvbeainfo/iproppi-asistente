@@ -338,12 +338,12 @@ export default function Home() {
               </label>
               <input
                 id="maxUf"
-                type="number"
-                min={500}
-                step={50}
+                type="text"
+                inputMode="numeric"
+                autoComplete="off"
                 placeholder="Ej: 3500"
                 value={maxUf}
-                onChange={(e) => setMaxUf(e.target.value)}
+                onChange={(e) => setMaxUf(e.target.value.replace(/\D/g, ""))}
                 className="w-full rounded-xl bg-slate-950 border border-slate-700 px-3.5 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500"
               />
             </div>
