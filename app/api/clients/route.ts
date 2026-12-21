@@ -1,62 +1,18 @@
 import { NextResponse } from "next/server";
-import { getAppKv } from "@/lib/cf-env";
 import type { ClientProfile } from "@/lib/client-profile";
-
-const KV_CLIENTS_KEY = "iproppi:clients:v1";
-
-interface ClientsStore {
-  clients: ClientProfile[];
-  updatedAt: string;
-}
-
-// Respaldo en memoria por si APP_KV no está disponible localmente
-let memoryClients: ClientsStore = {
-  clients: [],
-  updatedAt: new Date().toISOString(),
-};
-
-async function readClientsStore(): Promise<ClientsStore> {
-  const kv = getAppKv();
-  if (kv) {
-    try {
-      const raw = await kv.get(KV_CLIENTS_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as ClientsStore;
-        if (parsed && Array.isArray(parsed.clients)) {
-          memoryClients = parsed;
-          return parsed;
-        }
-      }
-    } catch {
-      // Fallback a memoria
-    }
-  }
-  return memoryClients;
-}
-
-async function writeClientsStore(store: ClientsStore): Promise<void> {
-  store.updatedAt = new Date().toISOString();
-  memoryClients = store;
-  const kv = getAppKv();
-  if (kv) {
-    try {
-      await kv.put(KV_CLIENTS_KEY, JSON.stringify(store));
-    } catch {
-      // Silencioso si KV falla temporalmente
-    }
-  }
-}
+import {
+  deleteClientById,
+  listClientsSorted,
+  upsertClientById,
+} from "@/lib/clients-store";
 
 export async function GET() {
   try {
-    const store = await readClientsStore();
-    const sorted = [...store.clients].sort((a, b) =>
-      (b.updatedAt || "").localeCompare(a.updatedAt || "")
-    );
+    const { clients, storage } = await listClientsSorted();
     return NextResponse.json({
-      clients: sorted,
-      count: sorted.length,
-      storage: getAppKv() ? "cloudflare_kv" : "memory",
+      clients,
+      count: clients.length,
+      storage,
     });
   } catch (error) {
     console.error("Error leyendo fichas de clientes:", error);
@@ -87,57 +43,11 @@ export async function POST(req: Request) {
       );
     }
 
-    const store = await readClientsStore();
-    const now = new Date().toISOString();
-    const id =
-      incoming.id && String(incoming.id).trim()
-        ? String(incoming.id).trim()
-        : crypto.randomUUID();
-
-    const existingIdx = store.clients.findIndex((c) => c.id === id);
-    const savedProfile: ClientProfile = {
-      ...(incoming as ClientProfile),
-      id,
-      fullName,
-      createdAt:
-        existingIdx >= 0
-          ? store.clients[existingIdx].createdAt
-          : incoming.createdAt || now,
-      updatedAt: now,
-      debts: Array.isArray(incoming.debts) ? incoming.debts : [],
-      preferredCommunes: Array.isArray(incoming.preferredCommunes)
-        ? incoming.preferredCommunes
-        : [],
-      preferredTypologies: Array.isArray(incoming.preferredTypologies)
-        ? incoming.preferredTypologies
-        : [],
-      environmentPriorities: Array.isArray(incoming.environmentPriorities)
-        ? incoming.environmentPriorities
-        : [],
-      meetingLogs: Array.isArray(incoming.meetingLogs) ? incoming.meetingLogs : [],
-    };
-
-    if (existingIdx >= 0) {
-      store.clients[existingIdx] = savedProfile;
-    } else {
-      store.clients.unshift(savedProfile);
-    }
-
-    // Límite razonable para KV
-    if (store.clients.length > 200) {
-      store.clients = store.clients.slice(0, 200);
-    }
-
-    await writeClientsStore(store);
-
-    const sorted = [...store.clients].sort((a, b) =>
-      (b.updatedAt || "").localeCompare(a.updatedAt || "")
-    );
-
+    const { profile, clients, storage } = await upsertClientById(incoming);
     return NextResponse.json({
-      profile: savedProfile,
-      clients: sorted,
-      storage: getAppKv() ? "cloudflare_kv" : "memory",
+      profile,
+      clients,
+      storage,
     });
   } catch (error) {
     console.error("Error guardando ficha de cliente:", error);
@@ -159,13 +69,10 @@ export async function DELETE(req: Request) {
       );
     }
 
-    const store = await readClientsStore();
-    store.clients = store.clients.filter((c) => c.id !== id);
-    await writeClientsStore(store);
-
+    const clients = await deleteClientById(id);
     return NextResponse.json({
       ok: true,
-      clients: store.clients,
+      clients,
     });
   } catch (error) {
     console.error("Error eliminando ficha de cliente:", error);

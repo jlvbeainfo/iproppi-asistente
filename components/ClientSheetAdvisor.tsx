@@ -26,6 +26,8 @@ import {
   Clock,
   ShieldAlert,
   ChevronRight,
+  RefreshCw,
+  Calendar,
 } from "lucide-react";
 import {
   computeCapacitiesForProfile,
@@ -133,18 +135,29 @@ export default function ClientSheetAdvisor({
   const [analysisError, setAnalysisError] = useState("");
   const [result, setResult] = useState<ClientAdvisorResponse | null>(null);
   const [copiedWa, setCopiedWa] = useState(false);
+  const [refreshingClients, setRefreshingClients] = useState(false);
 
   const resultRef = useRef<HTMLDivElement | null>(null);
 
+  async function refreshSavedClients() {
+    setRefreshingClients(true);
+    try {
+      const r = await fetch("/api/clients", { cache: "no-store" });
+      if (r.ok) {
+        const json = (await r.json()) as { clients?: ClientProfile[] };
+        if (json?.clients) setSavedClients(json.clients);
+      }
+    } catch {
+      // Silencioso
+    } finally {
+      setRefreshingClients(false);
+      setLoadingClients(false);
+    }
+  }
+
   // Cargar fichas guardadas y comunas del catálogo
   useEffect(() => {
-    fetch("/api/clients")
-      .then((r) => (r.ok ? (r.json() as Promise<{ clients?: ClientProfile[] }>) : null))
-      .then((json) => {
-        if (json?.clients) setSavedClients(json.clients);
-      })
-      .catch(() => {})
-      .finally(() => setLoadingClients(false));
+    refreshSavedClients();
 
     fetch("/api/projects")
       .then((r) =>
@@ -475,15 +488,29 @@ export default function ClientSheetAdvisor({
 
         {/* Lista de fichas guardadas */}
         <div className="space-y-1.5">
-          <div className="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">
-            Clientes guardados ({savedClients.length})
+          <div className="flex items-center justify-between gap-2">
+            <div className="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">
+              Clientes guardados ({savedClients.length})
+            </div>
+            <button
+              type="button"
+              onClick={refreshSavedClients}
+              disabled={refreshingClients}
+              className="inline-flex items-center gap-1 text-[11px] text-slate-400 hover:text-emerald-300 transition cursor-pointer disabled:opacity-50"
+              title="Buscar nuevos leads sincronizados desde GoHighLevel"
+            >
+              <RefreshCw
+                className={`w-3 h-3 ${refreshingClients ? "animate-spin" : ""}`}
+              />
+              {refreshingClients ? "Actualizando..." : "Actualizar leads"}
+            </button>
           </div>
           {loadingClients ? (
             <div className="text-xs text-slate-500">Cargando fichas...</div>
           ) : savedClients.length === 0 ? (
             <div className="text-xs text-slate-500">
               Aún no hay fichas guardadas. Completa el nombre y haz clic en{" "}
-              <span className="text-slate-300">Guardar ficha</span> para conservar el historial de cada cliente en Cloudflare KV.
+              <span className="text-slate-300">Guardar ficha</span> para conservar el historial de cada cliente en Cloudflare KV (o envía leads automáticamente desde GoHighLevel).
             </div>
           ) : (
             <div className="flex flex-wrap gap-2">
@@ -505,9 +532,24 @@ export default function ClientSheetAdvisor({
                     >
                       <User className="w-3.5 h-3.5 shrink-0" />
                       <span className="font-medium">{c.fullName}</span>
-                      <span className="text-[10px] text-slate-400">
-                        · {formatClp(c.monthlyIncomeClp)}
-                      </span>
+                      {c.source === "ghl" && (
+                        <span className="px-1.5 py-0.5 rounded bg-violet-500/20 text-violet-300 border border-violet-500/40 text-[9px] font-bold">
+                          GHL
+                        </span>
+                      )}
+                      {c.nextAppointment && (
+                        <span
+                          title={`Cita: ${c.nextAppointment.title} (${c.nextAppointment.startTime})`}
+                          className="text-sky-300"
+                        >
+                          <Calendar className="w-3 h-3" />
+                        </span>
+                      )}
+                      {c.monthlyIncomeClp > 0 && (
+                        <span className="text-[10px] text-slate-400">
+                          · {formatClp(c.monthlyIncomeClp)}
+                        </span>
+                      )}
                     </button>
                     <button
                       type="button"
@@ -523,6 +565,51 @@ export default function ClientSheetAdvisor({
             </div>
           )}
         </div>
+
+        {/* Banner de cita / etiquetas recibidas desde GoHighLevel */}
+        {(profile.nextAppointment || (profile.ghlTags && profile.ghlTags.length > 0)) && (
+          <div className="rounded-xl bg-violet-500/10 border border-violet-500/30 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="space-y-1">
+              {profile.nextAppointment && (
+                <div className="flex flex-wrap items-center gap-2 text-violet-100">
+                  <Calendar className="w-4 h-4 text-violet-300 shrink-0" />
+                  <strong className="font-semibold">
+                    {profile.nextAppointment.title}
+                  </strong>
+                  <span className="text-violet-300">
+                    · {profile.nextAppointment.startTime}
+                  </span>
+                </div>
+              )}
+              {profile.ghlTags && profile.ghlTags.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1">
+                  <span className="text-[10px] text-slate-400 mr-1">
+                    Etiquetas GHL:
+                  </span>
+                  {profile.ghlTags.map((tag) => (
+                    <span
+                      key={tag}
+                      className="px-2 py-0.5 rounded-md bg-slate-950/70 border border-violet-500/30 text-[10px] text-violet-200"
+                    >
+                      {tag}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+            {profile.nextAppointment?.meetingUrl && (
+              <a
+                href={profile.nextAppointment.meetingUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-violet-500 hover:bg-violet-400 text-slate-950 font-semibold text-xs"
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+                Abrir reunión
+              </a>
+            )}
+          </div>
+        )}
 
         {/* Resumen financiero en vivo */}
         <div className="grid grid-cols-2 md:grid-cols-5 gap-2.5 pt-2 border-t border-slate-800/80">

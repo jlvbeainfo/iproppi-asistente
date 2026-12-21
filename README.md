@@ -60,6 +60,7 @@ Aplicación web privada para asesoría inmobiliaria en Chile. Permite evaluar cl
 | Endpoint | Método | Descripción |
 | --- | --- | --- |
 | `/api/clients` | `GET` / `POST` / `DELETE` | Gestiona las fichas guardadas de clientes en Cloudflare KV (`APP_KV`). |
+| `/api/webhooks/ghl` | `POST` / `GET` | Recibe leads y citas desde Workflows de GoHighLevel (protegido con Cloudflare Access Service Token + `X-Webhook-Secret`), deduplica y crea/actualiza la ficha automáticamente en `APP_KV`. |
 | `/api/client-advisor` | `POST` | Evalúa el catálogo + stock real de unidades y genera diagnóstico, mejor departamento exacto, alternativas, plan de acción y WhatsApp con Gemini. |
 | `/api/recommend` | `POST` | Filtra proyectos, geocodifica, obtiene POIs + distancias peatonales + stock real y genera el Top 2 con Gemini (o motor local). |
 | `/api/projects` | `GET` | Devuelve el catálogo completo sincronizado desde iProppi (`?refresh=1` fuerza actualización y guarda respaldo en KV). |
@@ -77,6 +78,7 @@ Aplicación web privada para asesoría inmobiliaria en Chile. Permite evaluar cl
 │   ├── api/
 │   │   ├── client-advisor/route.ts # Asesoría integral con ficha + notas + stock real + Gemini
 │   │   ├── clients/route.ts       # CRUD de fichas de clientes en Cloudflare KV
+│   │   ├── webhooks/ghl/route.ts  # Webhook automático desde GoHighLevel (leads y citas)
 │   │   ├── projects/route.ts      # Sincronización del catálogo iProppi + KV
 │   │   ├── recommend/route.ts     # Motor Top 2 (Gemini + Places + OSRM + stock)
 │   │   ├── route/route.ts         # Rutas peatonales OSRM Foot

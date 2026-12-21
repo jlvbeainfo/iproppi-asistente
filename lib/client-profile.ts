@@ -78,10 +78,26 @@ export type EnvironmentPriority =
   | "educacion"
   | "comercio";
 
+export interface ClientAppointmentInfo {
+  title: string;
+  startTime: string;
+  endTime?: string | null;
+  status?: string | null;
+  meetingUrl?: string | null;
+  calendarName?: string | null;
+  source?: "ghl" | "google_calendar" | "manual";
+}
+
 export interface ClientProfile {
   id: string;
   createdAt: string;
   updatedAt: string;
+
+  // Origen CRM / GoHighLevel (opcional)
+  source?: "manual" | "ghl" | "google_calendar";
+  ghlContactId?: string | null;
+  ghlTags?: string[];
+  nextAppointment?: ClientAppointmentInfo | null;
 
   // 1. Datos personales y contacto
   fullName: string;
@@ -241,6 +257,10 @@ export function createEmptyClientProfile(): ClientProfile {
     id: "",
     createdAt: now,
     updatedAt: now,
+    source: "manual",
+    ghlContactId: null,
+    ghlTags: [],
+    nextAppointment: null,
     fullName: "",
     rut: "",
     phone: "",

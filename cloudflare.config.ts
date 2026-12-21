@@ -26,6 +26,7 @@ export default defineConfig({
       APP_KV: bindings.kv({ id: "496bf688cd5443fe955e4711fb1105c4" }),
       GEMINI_API_KEY: bindings.secret(),
       GOOGLE_MAPS_API_KEY: bindings.secret(),
+      GHL_WEBHOOK_SECRET: bindings.secret(),
     },
   }),
 });
